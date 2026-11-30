@@ -13,6 +13,7 @@ exports.handler = async (event, context) => {
         };
     }
 
+    const params = event.queryStringParameters || {};
     let connection;
 
     try {
@@ -28,10 +29,32 @@ exports.handler = async (event, context) => {
             }
         });
 
-        const [rows] = await connection.execute(
-            'SELECT product_id, product_name, category, price, stock_quantity FROM products WHERE status = ?',
-            ['Active']
-        );
+        let sql = 'SELECT product_id, product_name, category, price, stock_quantity FROM products WHERE 1=1';
+        const values = [];
+
+        if (params.search && params.search.trim() !== '') {
+            sql += ' AND product_name LIKE ?';
+            values.push(`%${params.search.trim()}%`);
+        }
+
+        if (params.category && params.category.trim() !== '') {
+            sql += ' AND category = ?';
+            values.push(params.category.trim());
+        }
+
+        if (params.price && params.price.trim() !== '') {
+            if (params.price === '0-50') {
+                sql += ' AND price < 50';
+            } else if (params.price === '50-100') {
+                sql += ' AND price >= 50 AND price <= 100';
+            } else if (params.price === '100+') {
+                sql += ' AND price > 100';
+            }
+        }
+
+        sql += ' ORDER BY product_name ASC';
+
+        const [rows] = await connection.execute(sql, values);
 
         return {
             statusCode: 200,
@@ -41,17 +64,13 @@ exports.handler = async (event, context) => {
     } catch (error) {
         console.error('Database error:', {
             code: error.code,
-            message: error.message,
-            hasCert: Boolean(process.env.DB_CA_CERT),
-            certLength: process.env.DB_CA_CERT ? process.env.DB_CA_CERT.length : 0,
-            hasBegin: Boolean(process.env.DB_CA_CERT && process.env.DB_CA_CERT.includes('-----BEGIN CERTIFICATE-----')),
-            hasEnd: Boolean(process.env.DB_CA_CERT && process.env.DB_CA_CERT.includes('-----END CERTIFICATE-----'))
+            message: error.message
         });
 
         return {
             statusCode: 500,
             headers,
-            body: JSON.stringify({ error: 'Database connection failed' })
+            body: JSON.stringify({ error: 'Database query failed' })
         };
     } finally {
         if (connection) {
