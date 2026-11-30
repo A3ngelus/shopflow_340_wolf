@@ -25,7 +25,7 @@ exports.handler = async (event, context) => {
             database: process.env.DB_NAME,
             ssl: {
                 ca: process.env.DB_CA_CERT.replace(/\\n/g, '\n'),
-                rejectUnauthorized: false
+                rejectUnauthorized: true
             }
         });
 
