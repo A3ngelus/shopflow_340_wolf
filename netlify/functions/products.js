@@ -35,7 +35,13 @@ exports.handler = async (event, context) => {
             body: JSON.stringify(rows)
         };
     } catch (error) {
-        console.error('Database error:', error);
+        console.error('Database error:', {
+            code: error.code,
+            hasCert: Boolean(process.env.DB_CA_CERT),
+            certLength: process.env.DB_CA_CERT ? process.env.DB_CA_CERT.length : 0,
+            hasBegin: Boolean(process.env.DB_CA_CERT && process.env.DB_CA_CERT.includes('-----BEGIN CERTIFICATE-----')),
+            hasEnd: Boolean(process.env.DB_CA_CERT && process.env.DB_CA_CERT.includes('-----END CERTIFICATE-----'))
+        });
         return {
             statusCode: 500,
             headers,
@@ -44,12 +50,6 @@ exports.handler = async (event, context) => {
     } finally {
         if (connection) await connection.end();
     }
+    }
 };
 
-console.error('Database error:', {
-    code: error.code,
-    hasCert: Boolean(process.env.DB_CA_CERT),
-    certLength: process.env.DB_CA_CERT ? process.env.DB_CA_CERT.length : 0,
-    hasBegin: Boolean(process.env.DB_CA_CERT && process.env.DB_CA_CERT.includes('-----BEGIN CERTIFICATE-----')),
-    hasEnd: Boolean(process.env.DB_CA_CERT && process.env.DB_CA_CERT.includes('-----END CERTIFICATE-----'))
-});
