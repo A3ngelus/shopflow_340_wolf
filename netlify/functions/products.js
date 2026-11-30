@@ -4,13 +4,17 @@ exports.handler = async (event, context) => {
     const headers = {
         'Content-Type': 'application/json'
     };
-    
+
     if (event.httpMethod !== 'GET') {
-        return { statusCode: 405, headers, body: JSON.stringify({ error: 'Method not allowed' }) };
+        return {
+            statusCode: 405,
+            headers,
+            body: JSON.stringify({ error: 'Method not allowed' })
+        };
     }
-    
+
     let connection;
-    
+
     try {
         connection = await mysql.createConnection({
             host: process.env.DB_HOST,
@@ -23,12 +27,12 @@ exports.handler = async (event, context) => {
                 rejectUnauthorized: true
             }
         });
-        
+
         const [rows] = await connection.execute(
             'SELECT product_id, product_name, category, price, stock_quantity FROM products WHERE status = ?',
             ['Active']
         );
-        
+
         return {
             statusCode: 200,
             headers,
@@ -37,19 +41,21 @@ exports.handler = async (event, context) => {
     } catch (error) {
         console.error('Database error:', {
             code: error.code,
+            message: error.message,
             hasCert: Boolean(process.env.DB_CA_CERT),
             certLength: process.env.DB_CA_CERT ? process.env.DB_CA_CERT.length : 0,
             hasBegin: Boolean(process.env.DB_CA_CERT && process.env.DB_CA_CERT.includes('-----BEGIN CERTIFICATE-----')),
             hasEnd: Boolean(process.env.DB_CA_CERT && process.env.DB_CA_CERT.includes('-----END CERTIFICATE-----'))
         });
+
         return {
             statusCode: 500,
             headers,
             body: JSON.stringify({ error: 'Database connection failed' })
         };
     } finally {
-        if (connection) await connection.end();
-    }
+        if (connection) {
+            await connection.end();
+        }
     }
 };
-
